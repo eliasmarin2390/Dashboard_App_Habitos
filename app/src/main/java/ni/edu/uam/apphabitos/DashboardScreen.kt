@@ -1,7 +1,9 @@
 package ni.edu.uam.apphabitos
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -13,12 +15,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DarkMode
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
@@ -36,12 +43,12 @@ data class Habit(
 )
 
 @Composable
-fun HabitDashboard() {
+fun HabitDashboard(userName: String, onToggleTheme: () -> Unit) {
     val isDark = isSystemInDarkTheme()
-    val bgColor = if (isDark) BackgroundDark else BackgroundLight
-    val textPrimary = if (isDark) TextPrimaryDark else TextPrimaryLight
+    val bgColor = MaterialTheme.colorScheme.background
+    val textPrimary = MaterialTheme.colorScheme.onBackground
     val textSecondary = if (isDark) TextSecondaryDark else TextSecondaryLight
-    val cardBg = if (isDark) CardBackgroundDark else CardBackgroundLight
+    val cardBg = MaterialTheme.colorScheme.surface
 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -64,87 +71,80 @@ fun HabitDashboard() {
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
-        containerColor = bgColor
+        containerColor = bgColor,
+        floatingActionButton = {
+            FloatingActionButton(
+                onClick = { showAddDialog = true },
+                containerColor = PrimaryColor,
+                contentColor = Color.White,
+                shape = RoundedCornerShape(20.dp),
+                modifier = Modifier.padding(8.dp).shadow(12.dp, RoundedCornerShape(20.dp))
+            ) {
+                Icon(Icons.Default.Add, contentDescription = "Nuevo Hábito", modifier = Modifier.size(32.dp))
+            }
+        }
     ) { paddingValues ->
-        Box(
+        LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
-                .padding(20.dp)
+                .padding(paddingValues),
+            contentPadding = PaddingValues(24.dp)
         ) {
-            Column(
-                modifier = Modifier.fillMaxSize()
-            ) {
-                // Header
+            item {
                 HeaderSection(
+                    userName = userName,
                     textColor = textPrimary,
                     onNotificationClick = {
-                        scope.launch {
-                            snackbarHostState.showSnackbar("No tienes nuevas notificaciones")
+                        scope.launch { snackbarHostState.showSnackbar("Sin notificaciones") }
+                    },
+                    onThemeToggle = onToggleTheme
+                )
+                Spacer(modifier = Modifier.height(28.dp))
+            }
+
+            item {
+                ProgressCard(progress, cardBg, textPrimary, textSecondary)
+                Spacer(modifier = Modifier.height(32.dp))
+            }
+
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Mis Hábitos",
+                        style = MaterialTheme.typography.titleLarge,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = textPrimary
+                    )
+                    TextButton(onClick = { /* TODO */ }) {
+                        Text("Ver todos", color = PrimaryColor, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+
+            items(habits) { habit ->
+                HabitItem(
+                    habit = habit,
+                    cardBg = cardBg,
+                    textPrimary = textPrimary,
+                    textSecondary = textSecondary,
+                    onToggle = {
+                        habits = habits.map { 
+                            if (it.id == habit.id) it.copy(isCompleted = !it.isCompleted) else it 
                         }
                     }
                 )
-                
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Progress Card
-                ProgressCard(progress, cardBg, textPrimary, textSecondary)
-
-                Spacer(modifier = Modifier.height(32.dp))
-
-                // Habits Title
-                Text(
-                    text = "Hábitos de hoy",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                // Habits List
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    items(habits) { habit ->
-                        HabitItem(
-                            habit = habit,
-                            cardBg = cardBg,
-                            textPrimary = textPrimary,
-                            textSecondary = textSecondary,
-                            onToggle = {
-                                habits = habits.map { 
-                                    if (it.id == habit.id) it.copy(isCompleted = !it.isCompleted) else it 
-                                }
-                            }
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(24.dp))
-
-                // Weekly Summary
-                WeeklySummary(textPrimary, textSecondary)
-                
-                Spacer(modifier = Modifier.height(80.dp)) // Space for FAB
+                Spacer(modifier = Modifier.height(12.dp))
             }
 
-            // Floating Action Button
-            FloatingActionButton(
-                onClick = { showAddDialog = true },
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(bottom = 16.dp),
-                containerColor = PrimaryColor,
-                contentColor = Color.White,
-                shape = CircleShape
-            ) {
-                Icon(
-                    imageVector = Icons.Default.Add,
-                    contentDescription = "Agregar hábito",
-                    modifier = Modifier.size(30.dp)
-                )
+            item {
+                Spacer(modifier = Modifier.height(24.dp))
+                WeeklySummary(textPrimary, textSecondary)
+                Spacer(modifier = Modifier.height(100.dp))
             }
         }
     }
@@ -162,11 +162,264 @@ fun HabitDashboard() {
                 )
                 habits = habits + newHabit
                 showAddDialog = false
-                scope.launch {
-                    snackbarHostState.showSnackbar("Hábito \"$name\" añadido")
-                }
             }
         )
+    }
+}
+
+@Composable
+fun HeaderSection(
+    userName: String,
+    textColor: Color, 
+    onNotificationClick: () -> Unit,
+    onThemeToggle: () -> Unit
+) {
+    val isDark = isSystemInDarkTheme()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column {
+            Text(
+                text = "¡Hola, $userName!",
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Black,
+                color = textColor,
+                letterSpacing = (-0.5).sp
+            )
+            Text(
+                text = "Hoy es un gran día para mejorar",
+                fontSize = 15.sp,
+                color = textColor.copy(alpha = 0.6f),
+                fontWeight = FontWeight.Medium
+            )
+        }
+        Row(
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.05f))
+                .padding(4.dp)
+        ) {
+            IconButton(onClick = onThemeToggle) {
+                Icon(
+                    imageVector = if (isDark) Icons.Default.LightMode else Icons.Default.DarkMode,
+                    contentDescription = "Cambiar tema",
+                    tint = textColor.copy(alpha = 0.8f)
+                )
+            }
+            IconButton(onClick = onNotificationClick) {
+                Icon(
+                    imageVector = Icons.Default.Notifications,
+                    contentDescription = "Notificaciones",
+                    tint = textColor.copy(alpha = 0.8f)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun ProgressCard(progress: Float, cardBg: Color, textPrimary: Color, textSecondary: Color) {
+    val animatedProgress by animateFloatAsState(
+        targetValue = progress,
+        animationSpec = tween(durationMillis = 1000), label = "progress"
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(160.dp)
+            .shadow(20.dp, RoundedCornerShape(32.dp), spotColor = PrimaryColor)
+            .clip(RoundedCornerShape(32.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(PrimaryColor, PrimaryColor.copy(alpha = 0.8f))
+                )
+            )
+            .padding(28.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Tu meta diaria",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = Color.White.copy(alpha = 0.8f)
+                )
+                Text(
+                    text = "¡Vas al ${(progress * 100).toInt()}%!",
+                    fontSize = 28.sp,
+                    fontWeight = FontWeight.Black,
+                    color = Color.White
+                )
+                Spacer(modifier = Modifier.height(20.dp))
+                
+                // Barra de progreso estilizada
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(10.dp)
+                        .clip(CircleShape)
+                        .background(Color.White.copy(alpha = 0.2f))
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedProgress)
+                            .fillMaxHeight()
+                            .clip(CircleShape)
+                            .background(Color.White)
+                    )
+                }
+            }
+            
+            Spacer(modifier = Modifier.width(20.dp))
+            
+            // Círculo decorativo o porcentaje extra
+            Surface(
+                modifier = Modifier.size(70.dp),
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.15f)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text(
+                        text = "🚀",
+                        fontSize = 32.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HabitItem(
+    habit: Habit, 
+    cardBg: Color, 
+    textPrimary: Color, 
+    textSecondary: Color,
+    onToggle: () -> Unit
+) {
+    val isCompleted = habit.isCompleted
+    val bgItem by animateColorAsState(
+        if (isCompleted) PrimaryColor.copy(alpha = 0.08f) else cardBg,
+        label = "bgItem"
+    )
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(if (isCompleted) 0.dp else 4.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(bgItem)
+            .clickable { onToggle() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        // Status Checkbox Stylized
+        Surface(
+            modifier = Modifier
+                .size(32.dp)
+                .clickable { onToggle() },
+            shape = RoundedCornerShape(10.dp),
+            color = if (isCompleted) SuccessGreen else GrayLight.copy(alpha = 0.3f),
+            border = if (!isCompleted) BorderStroke(2.dp, GrayLight) else null
+        ) {
+            if (isCompleted) {
+                Icon(
+                    imageVector = Icons.Default.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp).padding(4.dp),
+                    tint = Color.White
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(16.dp))
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = habit.name,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.Bold,
+                color = if (isCompleted) textPrimary.copy(alpha = 0.5f) else textPrimary,
+                style = if (isCompleted) MaterialTheme.typography.bodyMedium.copy(
+                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
+                ) else MaterialTheme.typography.bodyMedium
+            )
+            Text(
+                text = habit.goal,
+                fontSize = 13.sp,
+                color = textSecondary,
+                fontWeight = FontWeight.Medium
+            )
+        }
+
+        // Category Tag
+        Surface(
+            color = habit.category.copy(alpha = 0.15f),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .padding(horizontal = 8.dp, vertical = 4.dp)
+                    .size(width = 40.dp, height = 6.dp)
+                    .clip(CircleShape)
+                    .background(habit.category)
+            )
+        }
+    }
+}
+
+@Composable
+fun WeeklySummary(textPrimary: Color, textSecondary: Color) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(28.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        Column(modifier = Modifier.padding(24.dp)) {
+            Text(
+                text = "Rendimiento Semanal",
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                color = textPrimary
+            )
+            Spacer(modifier = Modifier.height(20.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                val days = listOf("Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom")
+                val completion = listOf(true, true, false, true, true, false, false)
+                days.forEachIndexed { index, day ->
+                    DayIndicator(day, completion[index], textSecondary)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun DayIndicator(day: String, isCompleted: Boolean, textColor: Color) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Box(
+            modifier = Modifier
+                .size(36.dp)
+                .clip(CircleShape)
+                .background(if (isCompleted) SuccessGreen else GrayLight.copy(alpha = 0.2f)),
+            contentAlignment = Alignment.Center
+        ) {
+            if (isCompleted) {
+                Icon(Icons.Default.Check, null, modifier = Modifier.size(16.dp), tint = Color.White)
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(text = day, fontSize = 11.sp, color = textColor, fontWeight = FontWeight.Bold)
     }
 }
 
@@ -189,47 +442,47 @@ fun AddHabitDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo Hábito", fontWeight = FontWeight.Bold) },
+        title = { 
+            Text("Nuevo Hábito", fontSize = 22.sp, fontWeight = FontWeight.Black) 
+        },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Nombre del hábito") },
-                    placeholder = { Text("Ej: Leer") },
+                    label = { Text("¿Qué hábito quieres crear?") },
+                    placeholder = { Text("Ej: Meditar") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryColor)
                 )
                 OutlinedTextField(
                     value = goal,
                     onValueChange = { goal = it },
-                    label = { Text("Meta") },
-                    placeholder = { Text("Ej: 20 min o 2L") },
+                    label = { Text("Define tu meta") },
+                    placeholder = { Text("Ej: 15 min diarios") },
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(12.dp)
+                    shape = RoundedCornerShape(16.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = PrimaryColor)
                 )
                 
-                Text("Categoría", style = MaterialTheme.typography.labelLarge)
+                Text("Selecciona un color", fontWeight = FontWeight.Bold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    categories.forEach { (label, color) ->
+                    categories.forEach { (_, color) ->
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .clip(CircleShape)
+                                .size(48.dp)
+                                .clip(RoundedCornerShape(14.dp))
                                 .background(color)
                                 .clickable { selectedCategory = color }
-                                .padding(4.dp)
+                                .padding(8.dp),
+                            contentAlignment = Alignment.Center
                         ) {
                             if (selectedCategory == color) {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(24.dp)
-                                )
+                                Icon(Icons.Default.Check, null, tint = Color.White)
                             }
                         }
                     }
@@ -240,242 +493,21 @@ fun AddHabitDialog(
             Button(
                 onClick = { if (name.isNotBlank()) onAdd(name, goal, selectedCategory) },
                 colors = ButtonDefaults.buttonColors(containerColor = PrimaryColor),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth().height(50.dp)
             ) {
-                Text("Añadir")
+                Text("Crear Hábito", fontWeight = FontWeight.Bold)
             }
         },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Cancelar", color = PrimaryColor)
-            }
-        },
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(32.dp),
         containerColor = MaterialTheme.colorScheme.surface
     )
 }
 
-@Composable
-fun HeaderSection(textColor: Color, onNotificationClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column {
-            Text(
-                text = "Hola, Ana 👋",
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                color = textColor
-            )
-            Text(
-                text = "¡Qué alegría verte de nuevo!",
-                fontSize = 14.sp,
-                color = textColor.copy(alpha = 0.7f)
-            )
-        }
-        IconButton(onClick = onNotificationClick) {
-            Icon(
-                imageVector = Icons.Default.Notifications,
-                contentDescription = "Notificaciones",
-                modifier = Modifier.size(28.dp),
-                tint = textColor
-            )
-        }
-    }
-}
-
-@Composable
-fun ProgressCard(progress: Float, cardBg: Color, textPrimary: Color, textSecondary: Color) {
-    val animatedProgress by animateFloatAsState(
-        targetValue = progress,
-        animationSpec = tween(durationMillis = 1000), label = ""
-    )
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(140.dp),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(containerColor = cardBg),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Progreso de hoy",
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = textPrimary
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "Vas por muy buen camino",
-                    fontSize = 14.sp,
-                    color = textSecondary
-                )
-                Spacer(modifier = Modifier.height(16.dp))
-                
-                // Barra de progreso personalizada
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(8.dp)
-                        .clip(CircleShape)
-                        .background(GrayLight)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth(animatedProgress)
-                            .fillMaxHeight()
-                            .clip(CircleShape)
-                            .background(PrimaryColor)
-                    )
-                }
-            }
-            
-            Spacer(modifier = Modifier.width(24.dp))
-            
-            Text(
-                text = "${(progress * 100).toInt()}%",
-                fontSize = 32.sp,
-                fontWeight = FontWeight.Black,
-                color = PrimaryColor
-            )
-        }
-    }
-}
-
-@Composable
-fun HabitItem(
-    habit: Habit, 
-    cardBg: Color, 
-    textPrimary: Color, 
-    textSecondary: Color,
-    onToggle: () -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .clickable { onToggle() }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        // Status indicator
-        Box(
-            modifier = Modifier
-                .size(28.dp)
-                .clip(CircleShape)
-                .background(if (habit.isCompleted) SuccessGreen else GrayLight.copy(alpha = 0.5f)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (habit.isCompleted) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = Color.White
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.width(16.dp))
-
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = habit.name,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.Medium,
-                color = textPrimary,
-                style = if (habit.isCompleted) MaterialTheme.typography.bodyMedium.copy(
-                    textDecoration = androidx.compose.ui.text.style.TextDecoration.LineThrough
-                ) else MaterialTheme.typography.bodyMedium
-            )
-            Text(
-                text = habit.goal,
-                fontSize = 12.sp,
-                color = textSecondary
-            )
-        }
-
-        // Category dot
-        Box(
-            modifier = Modifier
-                .size(10.dp)
-                .clip(CircleShape)
-                .background(habit.category)
-        )
-    }
-}
-
-@Composable
-fun WeeklySummary(textPrimary: Color, textSecondary: Color) {
-    val days = listOf("L", "M", "X", "J", "V", "S", "D")
-    val completion = listOf(true, true, false, true, false, false, false)
-
-    Column {
-        Text(
-            text = "Resumen semanal",
-            style = MaterialTheme.typography.titleMedium,
-            color = textPrimary,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            days.forEachIndexed { index, day ->
-                DayCircle(day, completion[index], textSecondary)
-            }
-        }
-    }
-}
-
-@Composable
-fun DayCircle(day: String, isCompleted: Boolean, textColor: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(CircleShape)
-                .background(if (isCompleted) SuccessGreen else GrayLight.copy(alpha = 0.3f)),
-            contentAlignment = Alignment.Center
-        ) {
-            if (isCompleted) {
-                Icon(
-                    imageVector = Icons.Default.Check,
-                    contentDescription = null,
-                    modifier = Modifier.size(16.dp),
-                    tint = Color.White
-                )
-            }
-        }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(text = day, fontSize = 12.sp, color = textColor)
-    }
-}
-
-@Preview(showBackground = true, name = "Light Mode")
+@Preview(showBackground = true, name = "Professional Light")
 @Composable
 fun PreviewHabitDashboardLight() {
     AppHabitosTheme(darkTheme = false) {
-        HabitDashboard()
-    }
-}
-
-@Preview(showBackground = true, name = "Dark Mode")
-@Composable
-fun PreviewHabitDashboardDark() {
-    AppHabitosTheme(darkTheme = true) {
-        HabitDashboard()
+        HabitDashboard(userName = "Elias", onToggleTheme = {})
     }
 }
